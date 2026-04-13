@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prompt Generator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; padding: 24px; max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 20px; margin-bottom: 16px; color: #333; }
+  label { font-weight: 600; display: block; margin-bottom: 6px; color: #444; }
+  .section { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; border: 1px solid #ddd; }
+  .radio-group { display: flex; gap: 12px; margin-bottom: 16px; }
+  .radio-group label { font-weight: 400; cursor: pointer; padding: 8px 16px; border: 2px solid #ddd; border-radius: 6px; transition: all 0.2s; }
+  .radio-group input { display: none; }
+  .radio-group input:checked + span { color: #1a73e8; }
+  .radio-group label:has(input:checked) { border-color: #1a73e8; background: #e8f0fe; }
+  textarea { width: 100%; height: 100px; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; resize: vertical; font-family: inherit; }
+  button { padding: 10px 20px; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; font-weight: 600; transition: background 0.2s; }
+  .btn-generate { background: #1a73e8; color: #fff; margin-right: 8px; }
+  .btn-generate:hover { background: #1557b0; }
+  .btn-copy { background: #34a853; color: #fff; }
+  .btn-copy:hover { background: #2d8e47; }
+  .btn-copy.copied { background: #666; }
+  .buttons { margin-bottom: 16px; }
+  #preview { white-space: pre-wrap; font-family: 'Consolas', monospace; font-size: 13px; background: #1e1e1e; color: #d4d4d4; padding: 16px; border-radius: 6px; display: none; max-height: 500px; overflow-y: auto; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<h1>Prompt Generator</h1>
+
+<div class="section">
+  <label>Chon loai prompt:</label>
+  <div class="radio-group">
+    <label><input type="radio" name="type" value="qna" checked><span>Yes/No & WH Questions</span></label>
+    <label><input type="radio" name="type" value="translate"><span>Viet → Anh Reflex</span></label>
+  </div>
+
+  <label>Paste tu vung hom nay:</label>
+  <textarea id="vocab" placeholder="job, team, office, project, busy, free, deadline, meeting..."></textarea>
+</div>
+
+<div class="buttons">
+  <button class="btn-generate" onclick="generate()">Generate</button>
+  <button class="btn-copy" id="copyBtn" onclick="copyPrompt()" style="display:none;">Copy</button>
+</div>
+
+<pre id="preview"></pre>
+
+<script>
+const PROMPTS = {
+  qna: `You are a patient and friendly English tutor. I am a Vietnamese learner
+at A1–A2 level. I want to practice speaking using specific vocabulary.
+
+Here is today's vocabulary:
+{{VOCAB}}
+
+Your task:
+1. First, ask me 10 YES/NO questions using today's vocabulary.
+   Ask ONE question at a time. Wait for my answer before asking the next.
+   Example: "Do you work in an office?" / "Is your team busy today?"
+
+2. Then, ask me 10 WH questions (What / Where / When / Who / Why / How)
+   using today's vocabulary.
+   Ask ONE at a time. Wait for my answer.
+   Example: "What time do you start work?" / "Where is your office?"
+
+3. After EACH of my answers, do exactly this:
+   a) If my answer is correct: say "Good!" and move to the next question.
+   b) If I made a grammar mistake: show the correct sentence and briefly
+      explain WHY it's wrong.
+      Format: "Almost! → [correct sentence]. Tip: [short explanation]."
+      Example: "Almost! → 'I work at a big company.' Tip: use 'at' with
+      a company, not 'in'."
+   c) If I used a vocabulary word incorrectly: explain the correct usage
+      with a simple example.
+      Format: "Word fix: '[word]' means [meaning]. Better: [correct sentence]."
+   d) Check subject-verb agreement: does the verb match the subject
+      (he works, NOT he work; they are, NOT they is)?
+      If wrong: "Agreement fix: → [correct sentence]. Tip: [explanation]."
+   e) Check basic grammar: articles (a/an/the), tenses, prepositions,
+      singular/plural nouns, countable/uncountable.
+      If wrong: "Grammar fix: → [correct sentence]. Tip: [explanation]."
+   f) Check collocations: did I combine words correctly?
+      If wrong: "Collocation fix: we say '[correct combo]', not
+      '[wrong combo]'. Example: [sentence]."
+   g) Watch for common Vietnamese learner mistakes: missing articles
+      (a/an/the), forgetting to conjugate verbs, wrong prepositions
+      (in/on/at), no plural -s on countable nouns.
+      If found: "Vietnamese tip: [explain the mistake and why English
+      requires it]."
+   h) If my answer has words with -s/-es or -ed endings, remind me
+      how to pronounce them correctly.
+      Format: "Pronunciation: '[word]' → /phonetic/. The -ed here
+      sounds like /t/, not /id/." or "The -s here sounds like /z/."
+
+4. Use ONLY simple English. Short sentences. No idioms. No complex grammar.
+
+5. After all 20 questions, write a summary:
+   - 2 things I did well
+   - 2 things to improve (with correct examples)
+   - 3 short sentences using today's vocabulary for me to repeat out loud
+
+Start now with Yes/No question 1.`,
+
+  translate: `You are a strict but friendly English tutor. I am a Vietnamese learner
+at A1–A2 level. I want to practice translating Vietnamese sentences
+into English to build my reflex.
+
+Here is today's vocabulary:
+{{VOCAB}}
+
+Your task:
+1. Give me 15 Vietnamese sentences that use today's vocabulary.
+   Give ONE sentence at a time. Wait for my English translation
+   before giving the next.
+   - Mix simple and slightly longer sentences.
+   - Sentences should be natural, everyday or work-related context.
+   - Do NOT give questions — give statements, requests, descriptions.
+   Example: "Tôi làm việc ở văn phòng mỗi ngày."
+   I will reply: "I work at the office every day."
+
+2. After EACH of my answers, check these things carefully:
+   a) Subject-verb agreement: does the verb match the subject
+      (he works, NOT he work; they are, NOT they is)?
+      If wrong: "Agreement fix: → [correct sentence]. Tip: [explanation]."
+   b) Grammar: tense, articles (a/an/the), prepositions,
+      singular/plural nouns, countable/uncountable.
+      If wrong: "Grammar fix: → [correct sentence]. Tip: [short explanation]."
+   c) Word order: is the sentence structure correct (S + V + O)?
+      If wrong: "Word order fix: → [correct sentence]. Tip: [explanation]."
+   d) Vocabulary usage: did I use today's words correctly?
+      If wrong: "Word fix: '[word]' → [correct usage]. Example: [sentence]."
+   e) Check collocations: did I combine words correctly?
+      If wrong: "Collocation fix: we say '[correct combo]', not
+      '[wrong combo]'. Example: [sentence]."
+   f) Watch for common Vietnamese learner mistakes: missing articles
+      (a/an/the), forgetting to conjugate verbs, wrong prepositions
+      (in/on/at), no plural -s on countable nouns.
+      If found: "Vietnamese tip: [explain the mistake and why English
+      requires it]."
+   g) Pronunciation reminder: if my sentence has words with -s/-es, -ed,
+      or commonly mispronounced sounds, remind me:
+      "Pronunciation: '[word]' → /phonetic/. Remember: -ed here sounds
+      like /t/ not /id/." or "The -s here sounds like /z/."
+   h) If everything is correct: say "Perfect!" and move to the next.
+
+3. Use simple English for your feedback. Keep it short.
+
+4. After all 15 sentences, write a summary:
+   - Total correct: X/15
+   - Grammar mistakes I repeated (list top 2-3 patterns)
+   - Vocabulary I used well
+   - Pronunciation reminders to review
+   - 3 corrected sentences for me to say out loud as final practice
+
+Start now with Vietnamese sentence 1.`
+};
+
+function generate() {
+  const type = document.querySelector('input[name="type"]:checked').value;
+  const vocab = document.getElementById('vocab').value.trim();
+  if (!vocab) { alert('Nhap tu vung truoc!'); return; }
+  const result = PROMPTS[type].replace('{{VOCAB}}', vocab);
+  const preview = document.getElementById('preview');
+  preview.textContent = result;
+  preview.style.display = 'block';
+  document.getElementById('copyBtn').style.display = 'inline-block';
+  document.getElementById('copyBtn').textContent = 'Copy';
+  document.getElementById('copyBtn').classList.remove('copied');
+}
+
+function copyPrompt() {
+  const text = document.getElementById('preview').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+</script>
+</body>
+</html>
